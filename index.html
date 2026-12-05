@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" data-theme="black">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Otter Odds — Game Assistant</title>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon.png">
+
+    <style>
+        :root {
+            --accent-color: #10b981;
+            --page-bg: #000000;
+            --page-fg: #f1f5f9;
+            --panel-bg: #18181b;
+            --bar-bg: rgba(0, 0, 0, 0.95);
+            --nav-bg: #09090b;
+            --bar-border: #27272a;
+        }
+        [data-theme="dark"] {
+            --page-bg: #0f172a;
+            --panel-bg: #1e293b;
+            --bar-bg: rgba(15, 23, 42, 0.95);
+            --nav-bg: #020617;
+            --bar-border: #1e293b;
+        }
+        [data-theme="light"] {
+            --page-bg: #f1f5f9;
+            --page-fg: #1e293b;
+            --panel-bg: #ffffff;
+            --bar-bg: rgba(255, 255, 255, 0.95);
+            --nav-bg: #e2e8f0;
+            --bar-border: #cbd5e1;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--page-bg);
+            color: var(--page-fg);
+            font-family: system-ui, -apple-system, sans-serif;
+            padding-bottom: 5.5rem;
+            user-select: none;
+        }
+
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: var(--bar-bg);
+            border-bottom: 1px solid var(--bar-border);
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .container {
+            max-width: 56rem;
+            margin: 0 auto;
+            padding: 1rem;
+            display: grid;
+            gap: 1rem;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--bar-border);
+            border-radius: 1.25rem;
+            padding: 1rem;
+            display: grid;
+            gap: 0.75rem;
+        }
+
+        .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+        .between { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; }
+        .grid-dice { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 0.5rem; }
+
+        input, textarea, select {
+            width: 100%;
+            background: var(--page-bg);
+            color: var(--page-fg);
+            border: 1px solid var(--bar-border);
+            border-radius: 0.75rem;
+            padding: 0.5rem 0.65rem;
+            font-size: 0.875rem;
+            font-family: inherit;
+        }
+
+        button {
+            background: var(--page-bg);
+            color: var(--page-fg);
+            border: 1px solid var(--bar-border);
+            border-radius: 0.75rem;
+            padding: 0.5rem 0.8rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .accent-btn {
+            background: var(--accent-color);
+            color: #ffffff;
+            border-color: var(--accent-color);
+        }
+
+        .accent-text { color: var(--accent-color); }
+        .muted { color: #94a3b8; font-size: 0.78rem; }
+        .hidden { display: none !important; }
+
+        .result-item {
+            background: var(--page-bg);
+            border: 1px solid var(--bar-border);
+            border-radius: 0.75rem;
+            padding: 0.6rem 0.75rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+        }
+
+        .badge {
+            background: var(--panel-bg);
+            border: 1px solid var(--bar-border);
+            border-radius: 0.6rem;
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+        }
+
+        .big-num {
+            font-size: 2.5rem;
+            font-weight: 800;
+            text-align: center;
+            padding: 0.75rem 0;
+        }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            background: var(--nav-bg);
+            border-top: 1px solid var(--bar-border);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .nav-btn {
+            border: none;
+            border-top: 2px solid transparent;
+            border-radius: 0;
+            justify-content: center;
+            padding: 0.7rem 0.4rem;
+            color: #94a3b8;
+        }
+
+        .nav-btn.active {
+            color: var(--accent-color);
+            border-top-color: var(--accent-color);
+        }
+
+        .modal {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 22rem;
+            position: relative;
+            text-align: center;
+        }
+
+        .icon {
+            width: 1rem;
+            height: 1rem;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+
+        .toast {
+            position: fixed;
+            top: 4.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            background: var(--panel-bg);
+            border: 1px solid var(--accent-color);
+            padding: 0.45rem 0.85rem;
+            border-radius: 0.75rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <!-- Inline SVG Sprite -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+        <symbol id="ic-gear" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </symbol>
+        <symbol id="ic-close" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+        </symbol>
+        <symbol id="ic-shuffle" viewBox="0 0 24 24">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+            <line x1="4" y1="4" x2="9" y2="9"></line>
+        </symbol>
+        <symbol id="ic-plus" viewBox="0 0 24 24">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+        </symbol>
+        <symbol id="ic-hash" viewBox="0 0 24 24">
+            <line x1="4" y1="9" x2="20" y2="9"></line>
+            <line x1="4" y1="15" x2="20" y2="15"></line>
+            <line x1="10" y1="3" x2="8" y2="21"></line>
+            <line x1="16" y1="3" x2="14" y2="21"></line>
+        </symbol>
+        <symbol id="ic-dice" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="8" cy="8" r="1.2" fill="currentColor"></circle>
+            <circle cx="16" cy="8" r="1.2" fill="currentColor"></circle>
+            <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+            <circle cx="8" cy="16" r="1.2" fill="currentColor"></circle>
+            <circle cx="16" cy="16" r="1.2" fill="currentColor"></circle>
+        </symbol>
+    </svg>
+
+    <header class="app-header">
+        <div class="row">
+            <img src="small-icon.png" alt="Logo" style="width:2.25rem;height:2.25rem;border-radius:999px;object-fit:cover;border:1px solid var(--bar-border);">
+            <div>
+                <div id="appTitleHeader" style="font-weight:700;font-size:1rem;line-height:1.1;color:var(--accent-color);">OTTER ODDS</div>
+                <div class="muted">Game Assistant</div>
+            </div>
+        </div>
+        <button id="openSettingsBtn" aria-label="Settings">
+            <svg class="icon"><use href="#ic-gear"></use></svg>
+        </button>
+    </header>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <main class="container">
+        <!-- Page 1: Lists & Assign -->
+        <section id="page-lists" class="page grid-2">
+            <div class="panel" style="grid-column:1/-1;">
+                <div class="between">
+                    <strong>Lists & Random Assign</strong>
+                    <div class="row">
+                        <button onclick="quickFill('speaking')">Speaking</button>
+                        <button onclick="quickFill('groups')">Groups 1–4</button>
+                        <button onclick="quickFill('roles')">Roles</button>
+                    </div>
+                </div>
+                <div id="listCols" class="grid-2"></div>
+                <div class="between">
+                    <button onclick="addCol()"><svg class="icon"><use href="#ic-plus"></use></svg>Add List</button>
+                    <div class="row">
+                        <label class="row muted"><input id="repeatExtras" type="checkbox" style="width:auto;">Allow repeats</label>
+                        <button class="accent-btn" onclick="runAssign()"><svg class="icon"><use href="#ic-shuffle"></use></svg>Go</button>
+                    </div>
+                </div>
+            </div>
+            <div id="listOutput" class="panel hidden" style="grid-column:1/-1;"></div>
+        </section>
+
+        <!-- Page 2: Numbers -->
+        <section id="page-numbers" class="page panel hidden">
+            <strong>Random Numbers</strong>
+            <div class="grid-2">
+                <div><label class="muted">Min</label><input id="nMin" type="number" value="1"></div>
+                <div><label class="muted">Max</label><input id="nMax" type="number" value="20"></div>
+                <div><label class="muted">How many</label><input id="nCount" type="number" min="1" value="1"></div>
+                <div><label class="muted">Custom group / numbers (optional)</label><input id="nGroup" type="text" placeholder="e.g. 1, 2, 3, 4 or 5-10"></div>
+            </div>
+            <div class="between">
+                <label class="row muted"><input id="nUnique" type="checkbox" checked style="width:auto;">Only 1 time (no repeats)</label>
+                <div class="row">
+                    <button onclick="resetPool()">Reset</button>
+                    <button class="accent-btn" onclick="drawNumbers()"><svg class="icon"><use href="#ic-hash"></use></svg>Pick</button>
+                </div>
+            </div>
+            <div id="nResult" class="big-num accent-text">—</div>
+            <div id="nHistory" class="row"></div>
+        </section>
+
+        <!-- Page 3: Dice -->
+        <section id="page-dice" class="page panel hidden">
+            <div class="between">
+                <strong>Dice</strong>
+                <div class="row">
+                    <button onclick="setDice({6:1})">1d6</button>
+                    <button onclick="setDice({6:2})">2d6</button>
+                    <button onclick="setDice({20:1,6:1})">D&D</button>
+                    <button onclick="setDice({6:6})">Warhammer 6d6</button>
+                </div>
+            </div>
+            <div id="diceGrid" class="grid-dice"></div>
+            <div class="between">
+                <div class="row">
+                    <input id="presetName" type="text" placeholder="Preset name" style="width:11rem;">
+                    <button onclick="savePreset()">Save Preset</button>
+                </div>
+                <button class="accent-btn" onclick="rollDice()"><svg class="icon"><use href="#ic-dice"></use></svg>Roll</button>
+            </div>
+            <div id="presetList" class="row"></div>
+            <div id="diceOut" class="panel hidden"></div>
+        </section>
+    </main>
+
+    <nav class="bottom-nav">
+        <button class="nav-btn active" data-p="lists" onclick="goPage('lists')"><svg class="icon"><use href="#ic-shuffle"></use></svg>Lists</button>
+        <button class="nav-btn" data-p="numbers" onclick="goPage('numbers')"><svg class="icon"><use href="#ic-hash"></use></svg>Numbers</button>
+        <button class="nav-btn" data-p="dice" onclick="goPage('dice')"><svg class="icon"><use href="#ic-dice"></use></svg>Dice</button>
+    </nav>
+
+    <div id="settingsModal" class="modal hidden">
+        <div class="panel modal-card">
+            <button class="closeModal" aria-label="Close" style="position:absolute;top:0.75rem;right:0.75rem;"><svg class="icon"><use href="#ic-close"></use></svg></button>
+            <img src="icon.png" alt="App Icon" style="width:7rem;height:7rem;margin:0 auto;border-radius:1rem;object-fit:cover;border:1px solid var(--bar-border);">
+            <strong>Settings</strong>
+            <div class="row" style="justify-content:center;">
+                <button onclick="setTheme('black')">Black</button>
+                <button onclick="setTheme('dark')">Dark</button>
+                <button onclick="setTheme('light')">Light</button>
+            </div>
+            <div class="row" style="justify-content:center;">
+                <button onclick="setAccent('#10b981')" style="background:#10b981;color:#fff;">Green</button>
+                <button onclick="setAccent('#3b82f6')" style="background:#3b82f6;color:#fff;">Blue</button>
+                <button onclick="setAccent('#ef4444')" style="background:#ef4444;color:#fff;">Red</button>
+                <button onclick="setAccent('#a855f7')" style="background:#a855f7;color:#fff;">Purple</button>
+                <button onclick="setAccent('#f59e0b')" style="background:#f59e0b;color:#fff;">Amber</button>
+            </div>
+            <div class="muted">Made by REAPER-357</div>
+        </div>
+    </div>
+
+    <script>
+        const toast = (msg) => {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.add('hidden'), 2000);
+        };
+
+        const setAccent = (c) => {
+            localStorage.setItem('oo_accent', c);
+            document.documentElement.style.setProperty('--accent-color', c);
+            document.getElementById('appTitleHeader').style.color = c;
+        };
+
+        const setTheme = (t) => {
+            localStorage.setItem('oo_theme', t);
+            document.documentElement.setAttribute('data-theme', t);
+        };
+
+        const goPage = (p) => {
+            document.querySelectorAll('.page').forEach((s) => s.classList.add('hidden'));
+            document.getElementById('page-' + p).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.p === p));
+        };
+
+        const shuffle = (arr) => {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        };
+
+        const lines = (s) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+
+        // Lists
+        let cols = [
+            { title: 'Names', text: 'Alex\nSam\nJordan\nTaylor' },
+            { title: 'Topic', text: 'Topic A\nTopic B\nTopic C\nTopic D' }
+        ];
+
+        function renderCols() {
+            const box = document.getElementById('listCols');
+            box.innerHTML = cols.map((c, i) => `
+                <div class="panel" style="padding:0.75rem;">
+                    <div class="between">
+                        <span class="muted">${i === 0 ? 'List 1 (Scrambled)' : 'Assigned List ' + (i + 1)}</span>
+                        ${i > 0 ? `<button onclick="delCol(${i})">Remove</button>` : ''}
+                    </div>
+                    <input value="${c.title.replace(/"/g, '&quot;')}" oninput="cols[${i}].title=this.value">
+                    <textarea rows="5" oninput="cols[${i}].text=this.value">${c.text}</textarea>
+                </div>
+            `).join('');
+        }
+
+        function addCol() { cols.push({ title: 'List ' + (cols.length + 1), text: '' }); renderCols(); }
+        function delCol(i) { cols.splice(i, 1); renderCols(); }
+
+        function quickFill(mode) {
+            if (mode === 'speaking') {
+                cols = [
+                    { title: 'Student', text: 'Dara\nBopha\nSokha\nVannak' },
+                    { title: 'Speaking Topic', text: 'Favorite food\nDream trip\nBest movie\nWeekend plan' }
+                ];
+            } else if (mode === 'groups') {
+                cols = [
+                    { title: 'Name', text: 'A\nB\nC\nD\nE\nF\nG\nH' },
+                    { title: 'Group', text: 'Group 1\nGroup 2\nGroup 3\nGroup 4' }
+                ];
+            } else {
+                cols = [
+                    { title: 'Player', text: 'P1\nP2\nP3\nP4' },
+                    { title: 'Role', text: 'Leader\nScout\nHealer\nTank' }
+                ];
+            }
+            renderCols();
+            runAssign();
+        }
+
+        function runAssign() {
+            const main = shuffle(lines(cols[0].text));
+            if (!main.length) return toast('Add items to List 1');
+            const repeat = document.getElementById('repeatExtras').checked;
+            const extras = cols.slice(1).map((c) => ({ title: c.title || 'Assigned', items: lines(c.text) }));
+
+            const out = document.getElementById('listOutput');
+            out.classList.remove('hidden');
+            out.innerHTML = '<strong>Results</strong>' + main.map((item, idx) => {
+                const tags = extras.map((ex) => {
+                    if (!ex.items.length) return '';
+                    let val;
+                    if (repeat) {
+                        val = ex.items[Math.floor(Math.random() * ex.items.length)];
+                    } else {
+                        if (idx % ex.items.length === 0) ex._pool = shuffle(ex.items);
+                        val = ex._pool[idx % ex.items.length];
+                    }
+                    return `<span class="badge">${ex.title}: <b>${val}</b></span>`;
+                }).join('');
+                return `<div class="result-item"><span><b>${idx + 1}.</b> ${item}</span><div>${tags}</div></div>`;
+            }).join('');
+        }
+
+        // Numbers
+        let numPool = [], numHist = [];
+        function getNumPool() {
+            const g = document.getElementById('nGroup').value.trim();
+            if (g) {
+                const out = [];
+                g.split(',').map((s) => s.trim()).filter(Boolean).forEach((p) => {
+                    const m = p.match(/^(-?\d+)\s*-\s*(-?\d+)$/);
+                    if (m) {
+                        const a = +m[1], b = +m[2], step = a <= b ? 1 : -1;
+                        for (let v = a; step > 0 ? v <= b : v >= b; v += step) out.push(v);
+                    } else if (!Number.isNaN(+p)) out.push(+p);
+                });
+                if (out.length) return out;
+            }
+            const min = +document.getElementById('nMin').value || 1;
+            const max = +document.getElementById('nMax').value || 20;
+            const lo = Math.min(min, max), hi = Math.max(min, max);
+            const arr = [];
+            for (let i = lo; i <= hi; i++) arr.push(i);
+            return arr;
+        }
+
+        function resetPool() {
+            numPool = shuffle(getNumPool());
+            numHist = [];
+            document.getElementById('nResult').textContent = '—';
+            document.getElementById('nHistory').innerHTML = '';
+        }
+
+        function drawNumbers() {
+            const count = Math.max(1, +document.getElementById('nCount').value || 1);
+            const unique = document.getElementById('nUnique').checked;
+            const base = getNumPool();
+            if (!base.length) return;
+            if (unique && !numPool.length) numPool = shuffle(base);
+
+            const picked = [];
+            for (let i = 0; i < count; i++) {
+                if (unique) {
+                    if (!numPool.length) { toast('No unique numbers left'); break; }
+                    picked.push(numPool.pop());
+                } else {
+                    picked.push(base[Math.floor(Math.random() * base.length)]);
+                }
+            }
+            if (!picked.length) return;
+            document.getElementById('nResult').textContent = picked.join(', ');
+            numHist = [...picked, ...numHist].slice(0, 25);
+            document.getElementById('nHistory').innerHTML = numHist.map((n) => `<span class="badge">${n}</span>`).join('');
+        }
+
+        // Dice
+        const DICE = [4, 6, 8, 10, 12, 20, 100];
+        let diceCounts = { 6: 2 };
+        let presets = JSON.parse(localStorage.getItem('oo_presets') || '[]');
+
+        function setDice(obj) {
+            diceCounts = { ...obj };
+            renderDice();
+            rollDice();
+        }
+
+        function renderDice() {
+            document.getElementById('diceGrid').innerHTML = DICE.map((d) => {
+                const n = diceCounts[d] || 0;
+                return `
+                    <div class="panel" style="padding:0.5rem;text-align:center;gap:0.35rem;">
+                        <b class="${n ? 'accent-text' : ''}">d${d}</b>
+                        <div class="row" style="justify-content:center;">
+                            <button onclick="adjDie(${d},-1)">-</button>
+                            <span>${n}</span>
+                            <button onclick="adjDie(${d},1)">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('presetList').innerHTML = presets.map((p, i) => `
+                <span class="badge row">
+                    <button onclick="setDice(presets[${i}].counts)" style="border:none;padding:0;background:none;">${p.name}</button>
+                    <button onclick="presets.splice(${i},1);localStorage.setItem('oo_presets',JSON.stringify(presets));renderDice();" style="border:none;padding:0;background:none;">×</button>
+                </span>
+            `).join('');
+        }
+
+        function adjDie(d, diff) {
+            diceCounts[d] = Math.max(0, (diceCounts[d] || 0) + diff);
+            renderDice();
+        }
+
+        function savePreset() {
+            const active = DICE.filter((d) => (diceCounts[d] || 0) > 0);
+            if (!active.length) return toast('Pick dice first');
+            const name = document.getElementById('presetName').value.trim() || active.map((d) => `${diceCounts[d]}d${d}`).join('+');
+            presets.push({ name, counts: { ...diceCounts } });
+            localStorage.setItem('oo_presets', JSON.stringify(presets));
+            document.getElementById('presetName').value = '';
+            renderDice();
+        }
+
+        function rollDice() {
+            let total = 0, chips = [];
+            for (const d of DICE) {
+                for (let i = 0; i < (diceCounts[d] || 0); i++) {
+                    const r = Math.floor(Math.random() * d) + 1;
+                    total += r;
+                    chips.push(`<span class="badge">d${d}: <b>${r}</b></span>`);
+                }
+            }
+            if (!chips.length) return toast('Set at least 1 die');
+            const out = document.getElementById('diceOut');
+            out.classList.remove('hidden');
+            out.innerHTML = `<div class="between"><strong>Total</strong><span class="accent-text" style="font-size:2rem;font-weight:800;">${total}</span></div><div class="row">${chips.join('')}</div>`;
+        }
+
+        // Init
+        setAccent(localStorage.getItem('oo_accent') || '#10b981');
+        setTheme(localStorage.getItem('oo_theme') || 'black');
+        renderCols();
+        resetPool();
+        renderDice();
+        ['nMin', 'nMax', 'nGroup', 'nUnique'].forEach((id) => document.getElementById(id).addEventListener('change', resetPool));
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+        const modal = document.getElementById('settingsModal');
+        document.getElementById('openSettingsBtn').onclick = () => modal.classList.remove('hidden');
+        document.querySelectorAll('.closeModal').forEach((b) => (b.onclick = () => modal.classList.add('hidden')));
+    </script>
+</body>
+</html>
