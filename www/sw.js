@@ -1,4 +1,4 @@
-const CACHE = 'otter-odds-v4';
+const CACHE = 'otter-odds-v5';
 const CORE = ['./', './index.html', './manifest.json'];
 const ICONS = ['./small-icon.png', './icon.png'];
 

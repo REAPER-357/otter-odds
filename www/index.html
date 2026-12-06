@@ -76,10 +76,10 @@ details{border-top:1px solid var(--line);padding-top:.65rem}summary{cursor:point
 .tablewrap{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:.75rem;text-align:center}
 table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
 th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;background:var(--panel)}
-thead th{position:sticky;top:0;z-index:2;background:var(--panel2);min-width:7.5rem}
-tbody th,tfoot th{position:sticky;left:0;z-index:1;background:var(--panel2);min-width:3rem;font-size:.72rem;color:var(--muted)}
-thead th:first-child{left:0;z-index:3;min-width:3rem}
-tfoot th,tfoot td{position:sticky;bottom:0;background:var(--panel2);font-weight:900;color:var(--accent);padding:.6rem .3rem;font-size:1.05rem}tfoot th{z-index:3;font-size:.72rem}
+thead th{position:sticky;top:0;z-index:2;background:var(--panel2);padding:.55rem .3rem;font-size:.75rem;color:var(--muted);min-width:3.8rem}
+th.c1{position:sticky;left:0;z-index:3;background:var(--panel2);width:8.5rem;min-width:8.5rem;max-width:8.5rem}
+th.c2{position:sticky;left:8.5rem;z-index:3;background:var(--panel2);width:3.8rem;min-width:3.8rem;color:var(--accent);font-weight:900;font-size:1.1rem}
+thead th.c1,thead th.c2{z-index:4;color:var(--muted);font-size:.75rem;font-weight:700}
 table input{border:0;border-radius:0;background:transparent;text-align:center;padding:.65rem .3rem;min-width:4.5rem}
 table input:focus{outline:2px solid var(--accent);outline-offset:-2px;background:var(--bg)}
 table input.bad{background:#7f1d1d88}
@@ -271,7 +271,7 @@ Skip</textarea></label>
 
 <div id="cardModal" class="modal hidden"><div class="panel wide">
   <div class="between"><strong>Scorecard</strong><button data-close aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
-  <div class="muted">Tap any cell to type or fix a score. Leave it empty to skip. Totals update as you type.</div>
+  <div class="muted">Each player is a row and each number is a round. Tap a cell to type or fix a score; leave it empty to skip. Totals update as you type.</div>
   <div class="tablewrap"><table id="card"></table></div>
   <div class="row center"><button id="cAddRow"><svg class="icon"><use href="#i-plus"/></svg>Add round</button><button id="cAddP"><svg class="icon"><use href="#i-plus"/></svg>Add player</button><button id="cZero"><svg class="icon"><use href="#i-reset"/></svg>Clear scores</button></div>
 </div></div>
@@ -577,14 +577,14 @@ $('addP').onclick = () => { newPlayer($('pName').value.trim()); $('pName').value
 $('pName').onkeydown = (e) => { if (e.key === 'Enter') $('addP').click(); };
 
 /* scorecard table */
-let cardRows = 1;
+let cardCols = 1;
 function renderCard() {
+  const rounds = Array.from({ length: cardCols }, (_, r) => r);
   $('card').innerHTML = !players.length ? '<tbody><tr><td style="padding:1rem" class="muted">No players. Tap Add player.</td></tr></tbody>' :
-    `<thead><tr><th>#</th>${players.map((p, i) => `<th><div class="hd"><input data-cn="${i}" value="${esc(p.n)}" aria-label="Player name"><button data-cdel="${i}" aria-label="Remove player">${ico('x')}</button></div></th>`).join('')}</tr></thead>
-    <tbody>${Array.from({ length: cardRows }, (_, r) => `<tr><th>${r + 1}</th>${players.map((p, i) => `<td><input inputmode="tel" autocomplete="off" data-cell="${i},${r}" value="${p.h[r] == null ? '' : p.h[r]}" aria-label="Round ${r + 1}"></td>`).join('')}</tr>`).join('')}</tbody>
-    <tfoot><tr><th>Total</th>${players.map((p, i) => `<td data-tot="${i}">${sum(p.h)}</td>`).join('')}</tr></tfoot>`;
+    `<thead><tr><th class="c1">Name</th><th class="c2">Total</th>${rounds.map((r) => `<th>${r + 1}</th>`).join('')}</tr></thead>
+    <tbody>${players.map((p, i) => `<tr><th class="c1"><div class="hd"><input data-cn="${i}" value="${esc(p.n)}" aria-label="Player name"><button data-cdel="${i}" aria-label="Remove player">${ico('x')}</button></div></th><th class="c2" data-tot="${i}">${sum(p.h)}</th>${rounds.map((r) => `<td><input inputmode="tel" autocomplete="off" data-cell="${i},${r}" value="${p.h[r] == null ? '' : p.h[r]}" aria-label="${esc(p.n)} round ${r + 1}"></td>`).join('')}</tr>`).join('')}</tbody>`;
 }
-$('openCard').onclick = () => { cardRows = Math.max(1, ...players.map((p) => p.h.length)) + 1; renderCard(); $('cardModal').classList.remove('hidden'); };
+$('openCard').onclick = () => { cardCols = Math.max(1, ...players.map((p) => p.h.length)) + 1; renderCard(); $('cardModal').classList.remove('hidden'); };
 $('card').oninput = (e) => {
   const t = e.target, d = t.dataset;
   if (d.cn !== undefined) { players[d.cn].n = t.value; return renderScores(); }
@@ -599,9 +599,9 @@ $('card').onclick = (e) => {
   const i = +b.dataset.cdel;
   if (confirm(`Remove ${players[i].n} and their scores?`)) { players.splice(i, 1); renderScores(); renderCard(); }
 };
-$('cAddRow').onclick = () => { cardRows++; renderCard(); $('card').querySelector('tbody tr:last-child input')?.focus(); };
+$('cAddRow').onclick = () => { cardCols++; renderCard(); $('card').querySelector('tbody tr:first-child td:last-child input')?.focus(); };
 $('cAddP').onclick = () => { newPlayer(); renderScores(); renderCard(); $('card').querySelector(`[data-cn="${players.length - 1}"]`).select(); };
-$('cZero').onclick = () => { if (confirm('Clear every score? Players stay.')) { players.forEach((p) => p.h = []); cardRows = 1; renderScores(); renderCard(); } };
+$('cZero').onclick = () => { if (confirm('Clear every score? Players stay.')) { players.forEach((p) => p.h = []); cardCols = 1; renderScores(); renderCard(); } };
 
 /* timer */
 let dur = 60, left = 60, end = 0, tick = null;
