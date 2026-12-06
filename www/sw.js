@@ -1,10 +1,10 @@
-const CACHE = 'otter-odds-v2';
+const CACHE = 'otter-odds-v4';
 const CORE = ['./', './index.html', './manifest.json'];
 const ICONS = ['./small-icon.png', './icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(async (c) => {
-    await c.addAll(CORE);
+    await c.addAll(CORE.map((f) => new Request(f, { cache: 'reload' })));
     // A missing icon must not stop the app from installing offline.
     await Promise.all(ICONS.map((f) => c.add(f).catch(() => {})));
   }).then(() => self.skipWaiting()));
